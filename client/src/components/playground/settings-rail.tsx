@@ -306,7 +306,9 @@ export function SettingsRail({
   return (
     <div
       className={`relative shrink-0 overflow-hidden border-s bg-card transition-[width] duration-200 ease-out motion-reduce:transition-none ${
-        open ? 'w-72' : 'w-11'
+        open
+          ? 'fixed inset-y-0 end-0 z-40 w-72 shadow-xl lg:relative lg:inset-auto lg:z-auto lg:shadow-none'
+          : 'hidden w-11 lg:block'
       }`}
     >
       <div

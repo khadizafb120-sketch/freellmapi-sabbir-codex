@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert, FileText, Globe, X } from 'lucide-react'
+import { ChevronRight, CircleAlert, FileText, Globe, Menu, SlidersHorizontal, SquarePen, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
 import type { Chain } from '@/components/chain-manager'
@@ -33,6 +34,7 @@ import {
 import { readChatStream } from '@/lib/playground-stream'
 import { ConversationSidebar } from '@/components/playground/conversation-sidebar'
 import { SettingsRail } from '@/components/playground/settings-rail'
+import { PlaygroundTools, type ToolMode } from '@/components/playground/playground-tools'
 import { LiquidComposer } from '@/components/playground/liquid-composer'
 import { SearchSources } from '@/components/playground/search-sources'
 import { searchContextMessage, searchProviderName, searchReadinessHint, type SearchResult } from '@/lib/search'
@@ -299,6 +301,7 @@ export default function PlaygroundPage() {
   const [selectedModel, setSelectedModel] = useState<string>(
     () => localStorage.getItem('playground.model') ?? 'auto',
   )
+  const [toolMode, setToolMode] = useState<ToolMode>('chat')
   // Files staged for the NEXT message: images already downscaled to a data URI,
   // text-like files already decoded. Cleared on send. (#325)
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -1105,7 +1108,20 @@ export default function PlaygroundPage() {
     // behaviour are untouched by the reshuffle.
     // Every lucide icon in the three panes draws at 1.5 instead of the default
     // 2: the page is dense with small glyphs and the bold stroke read heavy.
-    <div className="flex min-h-0 flex-1 overflow-hidden [&_svg]:stroke-[1.5]">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden [&_svg]:stroke-[1.5]">
+      {(sidebarOpen || settingsOpen) && (
+        <button
+          type="button"
+          aria-label={t('playgroundSessions.hideSidebar')}
+          className="absolute inset-0 z-30 bg-black/30 lg:hidden"
+          onClick={() => {
+            setSidebarOpen(false)
+            setSettingsOpen(false)
+            localStorage.setItem(SIDEBAR_OPEN_KEY, 'false')
+            localStorage.setItem(SETTINGS_OPEN_KEY, 'false')
+          }}
+        />
+      )}
       <ConversationSidebar
         conversations={conversations}
         activeId={conversationId}
@@ -1118,7 +1134,26 @@ export default function PlaygroundPage() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div ref={transcriptRef} className="min-h-0 flex-1 overflow-y-auto p-6">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-background px-3 py-2 lg:hidden">
+          <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={toggleSidebar} aria-label={t('playgroundSessions.showSidebar')} title={t('playgroundSessions.showSidebar')}>
+            <Menu className="size-4" />
+          </Button>
+          <div className="flex min-w-0 flex-1 items-center justify-center rounded-full bg-muted p-1" role="group" aria-label="Playground mode">
+            <button type="button" onClick={() => setToolMode('chat')} aria-pressed={toolMode === 'chat'} className={`min-w-0 flex-1 rounded-full px-3 py-2 text-sm font-medium ${toolMode === 'chat' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>Chat</button>
+            <button type="button" onClick={() => setToolMode(current => current === 'chat' ? 'documentary' : current)} aria-pressed={toolMode !== 'chat'} className={`min-w-0 flex-1 rounded-full px-3 py-2 text-sm font-medium ${toolMode !== 'chat' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>Work</button>
+          </div>
+          <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={toggleSettings} aria-label={t('playground.showSettings')} title={t('playground.showSettings')}>
+            <SlidersHorizontal className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={handleNewConversation} aria-label={t('playgroundSessions.newChat')} title={t('playgroundSessions.newChat')}>
+            <SquarePen className="size-4" />
+          </Button>
+        </div>
+        <div className={`${toolMode === 'chat' ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col'} px-3 pt-3 sm:px-6`}>
+          <PlaygroundTools apiKey={keyData?.apiKey} chatModel={selectedModel} mode={toolMode} onModeChange={setToolMode} />
+        </div>
+        {toolMode === 'chat' && <>
+        <div ref={transcriptRef} className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
           {/* The chat sits in a centred column; the composer below shares its width. */}
           <div className="mx-auto h-full w-full max-w-3xl space-y-4">
           {messages.length === 0 ? (
@@ -1285,7 +1320,7 @@ export default function PlaygroundPage() {
         </div>
 
         <div
-          className={`mx-auto w-full max-w-3xl px-6 pb-4 pt-1 transition-colors ${dragging ? 'rounded-2xl bg-primary/5 ring-1 ring-inset ring-primary/40' : ''}`}
+          className={`mx-auto w-full max-w-3xl px-3 pb-3 pt-1 transition-colors sm:px-6 sm:pb-4 ${dragging ? 'rounded-2xl bg-primary/5 ring-1 ring-inset ring-primary/40' : ''}`}
           onDragOver={e => { e.preventDefault(); setDragging(true) }}
           onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false) }}
           onDrop={e => {
@@ -1372,6 +1407,7 @@ export default function PlaygroundPage() {
             }}
           />
         </div>
+        </>}
       </div>
 
       {/* Last column, and last in the DOM on purpose: the system prompt textarea

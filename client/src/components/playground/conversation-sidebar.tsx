@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronsLeft, ChevronsRight, MoreHorizontal, Pencil, SquarePen, Trash2 } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Images, LibraryBig, MoreHorizontal, Pencil, PlugZap, SquarePen, Trash2, UsersRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -85,7 +86,9 @@ export function ConversationSidebar({
   return (
     <div
       className={`relative shrink-0 overflow-hidden border-e bg-card transition-[width] duration-200 ease-out motion-reduce:transition-none ${
-        open ? 'w-60' : 'w-11'
+          open
+          ? 'fixed inset-y-0 start-0 z-40 w-[82vw] max-w-80 shadow-xl lg:relative lg:inset-auto lg:z-auto lg:w-60 lg:shadow-none'
+          : 'hidden w-11 lg:block'
       }`}
     >
       <div
@@ -114,7 +117,7 @@ export function ConversationSidebar({
       </div>
 
       <div
-        className={`${LAYER} w-60 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`${LAYER} w-full lg:w-60 ${open ? 'visible opacity-100' : 'invisible opacity-0'}`}
       >
         {/* Two lines: the collapse control alone on the first, then New chat as
             a proper button spanning the width. No heading — the list explains
@@ -141,6 +144,13 @@ export function ConversationSidebar({
             <span className="truncate">{t('playgroundSessions.newChat')}</span>
           </Button>
         </div>
+
+        <nav className="shrink-0 space-y-1 border-b px-2 py-3" aria-label={t('nav.openMenu')}>
+          <Link to="/models/image" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-muted" onClick={onToggle}><Images className="size-5" />Image models</Link>
+          <Link to="/models" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-muted" onClick={onToggle}><LibraryBig className="size-5" />{t('nav.models')}</Link>
+          <Link to="/agents" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-muted" onClick={onToggle}><UsersRound className="size-5" />{t('nav.agents')}</Link>
+          <Link to="/keys" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-muted" onClick={onToggle}><PlugZap className="size-5" />{t('nav.keys')}</Link>
+        </nav>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {conversations.length === 0 ? (
