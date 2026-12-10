@@ -1150,7 +1150,13 @@ export default function PlaygroundPage() {
           </Button>
         </div>
         <div className={`${toolMode === 'chat' ? 'shrink-0' : 'flex min-h-0 flex-1 flex-col'} px-3 pt-3 sm:px-6`}>
-          <PlaygroundTools apiKey={keyData?.apiKey} chatModel={selectedModel} mode={toolMode} onModeChange={setToolMode} />
+          <PlaygroundTools
+            apiKey={keyData?.apiKey}
+            chatModel={selectedModel}
+            mode={toolMode}
+            onModeChange={setToolMode}
+            onUseSkill={skill => updateSystemPrompt([systemPrompt.trim(), skill.trim()].filter(Boolean).join('\n\n'))}
+          />
         </div>
         {toolMode === 'chat' && <>
         <div ref={transcriptRef} className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">

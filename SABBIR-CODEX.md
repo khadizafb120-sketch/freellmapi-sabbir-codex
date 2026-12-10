@@ -12,6 +12,10 @@ license remain intact.
   screens while retaining the existing FreeLLMAPI dashboard design.
 - Chat, image, audio, video, and documentary controls are available from the
   Playground. Media requests use the user's configured router and provider keys.
+- Public GitHub repositories can be checked for `SKILL.md` files. A skill is
+  previewed and only added to the session prompt after the user confirms.
+- Imported instructions are not executed as scripts; external changes still
+  require the user's explicit confirmation.
 - Choosing **Auto** lets FreeLLMAPI route across available providers and use
   its existing fallback behavior when a provider is limited or unavailable.
 - Login remains enabled for the dashboard and its keys/settings.

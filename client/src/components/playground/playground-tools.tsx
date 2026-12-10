@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AudioLines, Clapperboard, Download, Image as ImageIcon, LoaderCircle, MessageSquareText } from 'lucide-react'
+import { AudioLines, Clapperboard, Download, Image as ImageIcon, LoaderCircle, MessageSquareText, Puzzle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { apiFetch, API_BASE } from '@/lib/api'
 
@@ -12,7 +12,7 @@ type MediaModel = {
   keyCount: number
 }
 type MediaResponse = { models: MediaModel[] }
-export type ToolMode = 'chat' | 'image' | 'audio' | 'video' | 'documentary'
+export type ToolMode = 'chat' | 'image' | 'audio' | 'video' | 'documentary' | 'skills'
 
 const MODES: { id: ToolMode; icon: typeof MessageSquareText; label: string }[] = [
   { id: 'chat', icon: MessageSquareText, label: 'Chat' },
@@ -20,6 +20,7 @@ const MODES: { id: ToolMode; icon: typeof MessageSquareText; label: string }[] =
   { id: 'audio', icon: AudioLines, label: 'Audio' },
   { id: 'video', icon: Clapperboard, label: 'Video' },
   { id: 'documentary', icon: Clapperboard, label: 'Documentary' },
+  { id: 'skills', icon: Puzzle, label: 'Skills' },
 ]
 
 async function readError(res: Response): Promise<string> {
@@ -28,11 +29,12 @@ async function readError(res: Response): Promise<string> {
 }
 
 /** Media and documentary controls that live in the authenticated Playground. */
-export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange }: {
+export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSkill }: {
   apiKey?: string
   chatModel: string
   mode: ToolMode
   onModeChange: (mode: ToolMode) => void
+  onUseSkill: (skill: string) => void
 }) {
   const [model, setModel] = useState('auto')
   const [prompt, setPrompt] = useState('')
@@ -41,6 +43,11 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange }: {
   const [resultUrl, setResultUrl] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [githubUrl, setGithubUrl] = useState('')
+  const [skillFiles, setSkillFiles] = useState<string[]>([])
+  const [skillPath, setSkillPath] = useState('')
+  const [skillText, setSkillText] = useState('')
+  const [skillConfirmed, setSkillConfirmed] = useState(false)
 
   const { data } = useQuery<MediaResponse>({ queryKey: ['media'], queryFn: () => apiFetch('/api/media') })
   const available = useMemo(() => (data?.models ?? []).filter(m => m.enabled && m.keyCount > 0), [data])
@@ -113,6 +120,50 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange }: {
     URL.revokeObjectURL(url)
   }
 
+  const findGitHubSkill = async () => {
+    setBusy(true); setError(''); setSkillFiles([]); setSkillText(''); setSkillPath(''); setSkillConfirmed(false)
+    try {
+      const parsed = new URL(githubUrl.trim())
+      if (parsed.hostname !== 'github.com') throw new Error('Enter a public GitHub repository URL.')
+      const [owner, repo] = parsed.pathname.split('/').filter(Boolean)
+      if (!owner || !repo) throw new Error('Use a link like https://github.com/owner/repository')
+      const repoResponse = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo.replace(/\.git$/, ''))}`)
+      if (!repoResponse.ok) throw new Error(repoResponse.status === 404 ? 'Repository not found or not public.' : `GitHub returned ${repoResponse.status}.`)
+      const repository = await repoResponse.json()
+      const treeResponse = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo.replace(/\.git$/, ''))}/git/trees/${encodeURIComponent(repository.default_branch)}?recursive=1`)
+      if (!treeResponse.ok) throw new Error(`Could not inspect repository files (${treeResponse.status}).`)
+      const tree = await treeResponse.json()
+      const paths = (tree.tree ?? []).filter((entry: { path?: string; type?: string }) => entry.type === 'blob' && /(^|\/)SKILL\.md$/i.test(entry.path ?? '')).map((entry: { path: string }) => entry.path).sort((a: string, b: string) => (a.toLowerCase() === 'skill.md' ? -1 : b.toLowerCase() === 'skill.md' ? 1 : a.localeCompare(b)))
+      if (!paths.length) throw new Error('No SKILL.md file was found in this repository.')
+      setSkillFiles(paths)
+      const chosen = paths[0]
+      setSkillPath(chosen)
+      const raw = await fetch(`https://raw.githubusercontent.com/${owner}/${repo.replace(/\.git$/, '')}/${encodeURIComponent(repository.default_branch)}/${chosen.split('/').map(encodeURIComponent).join('/')}`)
+      if (!raw.ok) throw new Error(`Could not download ${chosen} (${raw.status}).`)
+      const content = await raw.text()
+      if (content.length > 150_000) throw new Error('This SKILL.md is over the 150 KB preview limit.')
+      setSkillText(content)
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    finally { setBusy(false) }
+  }
+
+  const chooseSkillFile = async (path: string) => {
+    setSkillPath(path); setSkillText(''); setSkillConfirmed(false); setBusy(true); setError('')
+    try {
+      const parsed = new URL(githubUrl.trim())
+      const [owner, repo] = parsed.pathname.split('/').filter(Boolean)
+      const repoResponse = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo.replace(/\.git$/, ''))}`)
+      if (!repoResponse.ok) throw new Error('Could not read repository information.')
+      const repository = await repoResponse.json()
+      const raw = await fetch(`https://raw.githubusercontent.com/${owner}/${repo.replace(/\.git$/, '')}/${encodeURIComponent(repository.default_branch)}/${path.split('/').map(encodeURIComponent).join('/')}`)
+      if (!raw.ok) throw new Error(`Could not download ${path} (${raw.status}).`)
+      const content = await raw.text()
+      if (content.length > 150_000) throw new Error('This SKILL.md is over the 150 KB preview limit.')
+      setSkillText(content)
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    finally { setBusy(false) }
+  }
+
   return (
     <>
       <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1" role="tablist" aria-label="Playground tools">
@@ -125,7 +176,7 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange }: {
       </div>
 
       <section className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto pb-3" aria-label="Selected Playground tool">
-      {mode === 'chat' ? null : mode === 'documentary' ? (
+      {mode === 'chat' || mode === 'skills' ? null : mode === 'documentary' ? (
         <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
           <div><h2 className="font-semibold">Documentary workflow</h2><p className="mt-1 text-sm text-muted-foreground">Create a script and scene plan, then use Image, Audio, or Video to make the assets with your configured models.</p></div>
           <label className="block space-y-2 text-sm"><span>Topic</span><textarea className="min-h-24 w-full rounded-xl border bg-background p-3" value={docTopic} onChange={e => setDocTopic(e.target.value)} placeholder="For example: life in the Sundarbans" /></label>
@@ -145,6 +196,12 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange }: {
           {resultUrl && mode === 'audio' && <audio className="w-full" controls src={resultUrl} />}
         </div>
       )}
+      {mode === 'skills' && <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
+        <div><h2 className="font-semibold">Import a GitHub Skill</h2><p className="mt-1 text-sm text-muted-foreground">Paste a public repository link. The Playground finds SKILL.md files and previews the selected instructions before you apply them.</p></div>
+        <div className="flex flex-col gap-2 sm:flex-row"><input className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" value={githubUrl} onChange={e => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repository" aria-label="GitHub repository URL" /><Button onClick={findGitHubSkill} disabled={busy || !githubUrl.trim()}>{busy && <LoaderCircle className="me-2 size-4 animate-spin" />}Find SKILL.md</Button></div>
+        {skillFiles.length > 1 && <label className="block space-y-2 text-sm"><span>Skill file</span><select className="h-10 w-full rounded-xl border bg-background px-3" value={skillPath} onChange={e => chooseSkillFile(e.target.value)}>{skillFiles.map(path => <option key={path} value={path}>{path}</option>)}</select></label>}
+        {skillText && <><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border bg-background p-3 text-xs leading-relaxed">{skillText}</pre><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={skillConfirmed} onChange={e => setSkillConfirmed(e.target.checked)} /><span>I reviewed these instructions and want to add them to this Playground session.</span></label><Button disabled={!skillConfirmed} onClick={() => { onUseSkill(skillText); setError('Skill instructions added to the session system prompt.') }}>Use this skill</Button><p className="text-xs text-muted-foreground">Imported instructions are sent to your model only. Scripts are not run. Any repository update or other external change still requires your explicit confirmation.</p></>}
+      </div>}
       {error && mode === 'documentary' && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       </section>
     </>
