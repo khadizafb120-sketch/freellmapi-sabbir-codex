@@ -38,10 +38,12 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
 }) {
   const [model, setModel] = useState('auto')
   const [prompt, setPrompt] = useState('')
+  const [voice, setVoice] = useState('alloy')
   const [docTopic, setDocTopic] = useState('')
   const [docScript, setDocScript] = useState('')
   const [resultUrl, setResultUrl] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [githubUrl, setGithubUrl] = useState('')
   const [skillFiles, setSkillFiles] = useState<string[]>([])
@@ -58,6 +60,7 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
   const selectMode = (next: ToolMode) => {
     onModeChange(next)
     setError('')
+    setNotice('')
     setResultUrl('')
     if (next !== 'chat' && next !== 'documentary') setModel('auto')
   }
@@ -69,7 +72,7 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
     setBusy(true); setError(''); setResultUrl('')
     try {
       const body = mode === 'audio'
-        ? { model, input: prompt.trim(), voice: 'alloy' }
+        ? { model, input: prompt.trim(), voice }
         : { model, prompt: prompt.trim() }
       const res = await fetch(`${API_BASE}/v1/${endpoint}`, {
         method: 'POST',
@@ -120,6 +123,16 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
     URL.revokeObjectURL(url)
   }
 
+  const downloadSkill = () => {
+    const blob = new Blob([skillText], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = skillPath.split('/').pop() || 'SKILL.md'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   const findGitHubSkill = async () => {
     setBusy(true); setError(''); setSkillFiles([]); setSkillText(''); setSkillPath(''); setSkillConfirmed(false)
     try {
@@ -166,14 +179,14 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
 
   return (
     <>
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1" role="tablist" aria-label="Playground tools">
+      {mode !== 'chat' && <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl border bg-card p-1" role="tablist" aria-label="Playground tools">
         {MODES.map(item => {
           const Icon = item.icon
           return <button key={item.id} type="button" role="tab" aria-selected={mode === item.id} onClick={() => selectMode(item.id)} className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${mode === item.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
             <Icon className="size-4" />{item.label}
           </button>
         })}
-      </div>
+      </div>}
 
       <section className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-y-auto pb-3" aria-label="Selected Playground tool">
       {mode === 'chat' || mode === 'skills' ? null : mode === 'documentary' ? (
@@ -181,13 +194,21 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
           <div><h2 className="font-semibold">Documentary workflow</h2><p className="mt-1 text-sm text-muted-foreground">Create a script and scene plan, then use Image, Audio, or Video to make the assets with your configured models.</p></div>
           <label className="block space-y-2 text-sm"><span>Topic</span><textarea className="min-h-24 w-full rounded-xl border bg-background p-3" value={docTopic} onChange={e => setDocTopic(e.target.value)} placeholder="For example: life in the Sundarbans" /></label>
           <div className="flex flex-wrap gap-2"><Button onClick={makeDocumentaryScript} disabled={busy}>{busy && <LoaderCircle className="me-2 size-4 animate-spin" />}Create script and scene plan</Button>{docScript && <Button variant="outline" onClick={downloadPlan}><Download className="me-2 size-4" />Download plan</Button>}</div>
-          {docScript && <textarea className="min-h-80 w-full rounded-xl border bg-background p-3 text-sm" value={docScript} onChange={e => setDocScript(e.target.value)} aria-label="Documentary script and scene plan" />}
+          {docScript && <>
+            <textarea className="min-h-80 w-full rounded-xl border bg-background p-3 text-sm" value={docScript} onChange={e => setDocScript(e.target.value)} aria-label="Documentary script and scene plan" />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => { setPrompt(docScript); selectMode('audio') }}>Continue in Audio</Button>
+              <Button variant="outline" onClick={() => { setPrompt(docScript); selectMode('video') }}>Continue in Video</Button>
+              <Button variant="outline" onClick={() => { setPrompt(docScript); selectMode('image') }}>Continue in Image</Button>
+            </div>
+          </>}
         </div>
       ) : (
         <div className="space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
           <div><h2 className="font-semibold">{MODES.find(m => m.id === mode)?.label} generation</h2><p className="mt-1 text-sm text-muted-foreground">Choose a configured model or Auto to let FreeLLMAPI route across available providers.</p></div>
           <label className="block space-y-2 text-sm"><span>Model</span><select className="h-10 w-full rounded-xl border bg-background px-3" value={model} onChange={e => setModel(e.target.value)}><option value="auto">Auto · provider fallback</option>{choices.map(m => <option key={`${m.modelId}-${m.displayName}`} value={m.modelId}>{m.displayName} · {m.modelId}</option>)}</select></label>
           <label className="block space-y-2 text-sm"><span>{mode === 'audio' ? 'Text to speak' : 'Prompt'}</span><textarea className="min-h-28 w-full rounded-xl border bg-background p-3" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder={mode === 'audio' ? 'Write narration text' : 'Describe what you want to create'} /></label>
+          {mode === 'audio' && <label className="block space-y-2 text-sm"><span>Voice</span><input className="h-10 w-full rounded-xl border bg-background px-3" value={voice} onChange={e => setVoice(e.target.value)} placeholder="alloy" /></label>}
           <Button onClick={generate} disabled={busy || choices.length === 0}>{busy && <LoaderCircle className="me-2 size-4 animate-spin" />}{mode === 'image' ? 'Generate image' : mode === 'video' ? 'Generate video' : 'Generate audio'}</Button>
           {choices.length === 0 && <p className="text-sm text-muted-foreground">No enabled {mode} model with a provider key is configured. Add one from Models or Keys.</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -200,9 +221,11 @@ export function PlaygroundTools({ apiKey, chatModel, mode, onModeChange, onUseSk
         <div><h2 className="font-semibold">Import a GitHub Skill</h2><p className="mt-1 text-sm text-muted-foreground">Paste a public repository link. The Playground finds SKILL.md files and previews the selected instructions before you apply them.</p></div>
         <div className="flex flex-col gap-2 sm:flex-row"><input className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" value={githubUrl} onChange={e => setGithubUrl(e.target.value)} placeholder="https://github.com/owner/repository" aria-label="GitHub repository URL" /><Button onClick={findGitHubSkill} disabled={busy || !githubUrl.trim()}>{busy && <LoaderCircle className="me-2 size-4 animate-spin" />}Find SKILL.md</Button></div>
         {skillFiles.length > 1 && <label className="block space-y-2 text-sm"><span>Skill file</span><select className="h-10 w-full rounded-xl border bg-background px-3" value={skillPath} onChange={e => chooseSkillFile(e.target.value)}>{skillFiles.map(path => <option key={path} value={path}>{path}</option>)}</select></label>}
-        {skillText && <><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border bg-background p-3 text-xs leading-relaxed">{skillText}</pre><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={skillConfirmed} onChange={e => setSkillConfirmed(e.target.checked)} /><span>I reviewed these instructions and want to add them to this Playground session.</span></label><Button disabled={!skillConfirmed} onClick={() => { onUseSkill(skillText); setError('Skill instructions added to the session system prompt.') }}>Use this skill</Button><p className="text-xs text-muted-foreground">Imported instructions are sent to your model only. Scripts are not run. Any repository update or other external change still requires your explicit confirmation.</p></>}
+        {skillText && <><pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border bg-background p-3 text-xs leading-relaxed">{skillText}</pre><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={skillConfirmed} onChange={e => setSkillConfirmed(e.target.checked)} /><span>I reviewed these instructions and want to add them to this Playground session.</span></label><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={downloadSkill}><Download className="me-2 size-4" />Download SKILL.md</Button><Button disabled={!skillConfirmed} onClick={() => { onUseSkill(skillText); setNotice('Skill instructions added to the session system prompt.') }}>Use this skill</Button></div><p className="text-xs text-muted-foreground">Imported instructions are sent to your model only. Scripts are not run. Any repository update or other external change still requires your explicit confirmation.</p></>}
+        {error && mode === 'skills' && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {notice && mode === 'skills' && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       </div>}
-      {error && mode === 'documentary' && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {error && mode !== 'skills' && mode !== 'image' && mode !== 'audio' && mode !== 'video' && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       </section>
     </>
   )

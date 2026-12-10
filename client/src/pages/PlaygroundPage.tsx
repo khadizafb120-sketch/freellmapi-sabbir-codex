@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert, FileText, Globe, Menu, SlidersHorizontal, SquarePen, X } from 'lucide-react'
+import { ChevronRight, CircleAlert, FileText, Globe, GraduationCap, Image as ImageIcon, Menu, PencilLine, SlidersHorizontal, SquarePen, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
@@ -1169,6 +1169,11 @@ export default function PlaygroundPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('playground.emptyDescription', { model: activeModelLabel })}
                 </p>
+                <div className="flex flex-wrap justify-center gap-2 pt-3">
+                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setInput('Help me learn something new about '); setTimeout(() => inputRef.current?.focus(), 0) }}><GraduationCap className="me-2 size-4" />Learn something</Button>
+                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => setToolMode('image')}><ImageIcon className="me-2 size-4" />Create an image</Button>
+                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setInput('Help me write or edit: '); setTimeout(() => inputRef.current?.focus(), 0) }}><PencilLine className="me-2 size-4" />Write or edit</Button>
+                </div>
               </div>
             </div>
           ) : (
