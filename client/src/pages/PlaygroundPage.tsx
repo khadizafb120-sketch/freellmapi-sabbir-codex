@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, CircleAlert, FileText, Globe, GraduationCap, Image as ImageIcon, Menu, PencilLine, SlidersHorizontal, SquarePen, X } from 'lucide-react'
+import { ChevronRight, CircleAlert, Code2, Compass, FileText, Flame, Globe, GraduationCap, Image as ImageIcon, Menu, PencilLine, SlidersHorizontal, Sparkles, SquarePen, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { apiFetch } from '@/lib/api'
 import { buildModelOptions } from '@/lib/model-groups'
@@ -84,6 +84,7 @@ import {
   type FusionPanelEntry,
 } from '@/lib/playground-conversations'
 import { useI18n } from '@/i18n'
+import './sbx-playground.css'
 
 interface FallbackEntry {
   modelDbId: number
@@ -1163,18 +1164,21 @@ export default function PlaygroundPage() {
           {/* The chat sits in a centred column; the composer below shares its width. */}
           <div className="mx-auto h-full w-full max-w-3xl space-y-4">
           {messages.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-center">
-              <div className="space-y-2 max-w-sm">
-                <p className="text-base font-medium">{t('playground.emptyTitle')}</p>
-                <p className="text-sm text-muted-foreground">
-                  {t('playground.emptyDescription', { model: activeModelLabel })}
-                </p>
-                <div className="flex flex-wrap justify-center gap-2 pt-3">
-                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setInput('Help me learn something new about '); setTimeout(() => inputRef.current?.focus(), 0) }}><GraduationCap className="me-2 size-4" />Learn something</Button>
-                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => setToolMode('image')}><ImageIcon className="me-2 size-4" />Create an image</Button>
-                  <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setInput('Help me write or edit: '); setTimeout(() => inputRef.current?.focus(), 0) }}><PencilLine className="me-2 size-4" />Write or edit</Button>
-                </div>
+            <div className="sbx-home">
+              <div className="sbx-orb" aria-hidden="true"><span className="sbx-orb__core" /><span className="sbx-orb__ring sbx-orb__ring--one" /><span className="sbx-orb__ring sbx-orb__ring--two" /><span className="sbx-orb__spark sbx-orb__spark--one" /><span className="sbx-orb__spark sbx-orb__spark--two" /></div>
+              <div className="sbx-home__eyebrow"><span className="sbx-status-dot" /> SBX AI <span className="sbx-home__version">0.3</span></div>
+              <h1 className="sbx-home__title">What can I help you with?</h1>
+              <p className="sbx-home__subtitle">Your intelligence. Your conversations. Your SBX.</p>
+              <p className="sbx-home__model">Powered by {activeModelLabel}</p>
+              <div className="sbx-prompts" aria-label="Suggested prompts">
+                <button className="sbx-prompt" onClick={() => { setInput('I have a question: '); setTimeout(() => inputRef.current?.focus(), 0) }}><Sparkles /><span><strong>Ask SBX anything</strong><small>Get a clear, thoughtful answer</small></span><ChevronRight /></button>
+                <button className="sbx-prompt" onClick={() => { setInput('Help me write: '); setTimeout(() => inputRef.current?.focus(), 0) }}><PencilLine /><span><strong>Write something</strong><small>Shape an idea into words</small></span><ChevronRight /></button>
+                <button className="sbx-prompt" onClick={() => { setInput('Explain this to me: '); setTimeout(() => inputRef.current?.focus(), 0) }}><GraduationCap /><span><strong>Learn something new</strong><small>Make a complex topic simple</small></span><ChevronRight /></button>
+                <button className="sbx-prompt" onClick={() => { setInput('Help me build or debug: '); setTimeout(() => inputRef.current?.focus(), 0) }}><Code2 /><span><strong>Generate code</strong><small>Plan, build, or debug a project</small></span><ChevronRight /></button>
+                <button className="sbx-prompt" onClick={() => { setInput('Tell me something interesting about Bangladesh: '); setTimeout(() => inputRef.current?.focus(), 0) }}><Compass /><span><strong>Explore Bangladesh</strong><small>Places, culture, and history</small></span><ChevronRight /></button>
+                <button className="sbx-prompt" onClick={() => { setInput('Roast this playfully, with sharp but kind humor: '); setTimeout(() => inputRef.current?.focus(), 0) }}><Flame /><span><strong>Roast mode</strong><small>Playful humor, with boundaries</small></span><ChevronRight /></button>
               </div>
+              <div className="sbx-home__note"><ImageIcon /> Images, voice, and files are available when their tools are connected.</div>
             </div>
           ) : (
             <>
